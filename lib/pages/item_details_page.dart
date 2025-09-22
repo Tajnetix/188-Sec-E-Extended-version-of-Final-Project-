@@ -14,6 +14,17 @@ class ItemDetailsPage extends StatefulWidget {
 
 class _ItemDetailsPageState extends State<ItemDetailsPage> {
   final SupabaseClient supabase = Supabase.instance.client;
+  bool isOwner = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final currentUser = supabase.auth.currentUser;
+    if (currentUser != null &&
+        widget.item['user_id'] == currentUser.id) {
+      isOwner = true;
+    }
+  }
 
   Future<void> _deletePost() async {
     try {
@@ -34,15 +45,6 @@ class _ItemDetailsPageState extends State<ItemDetailsPage> {
     }
   }
 
-  void _updatePost() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => CreatePostPage(), 
-      ),
-    );
-  }
-
   void launchUrl(String url) async {
     try {
       await launchUrlString(url);
@@ -58,19 +60,16 @@ class _ItemDetailsPageState extends State<ItemDetailsPage> {
     return Scaffold(
       backgroundColor: const Color(0xFF3C0061),
       appBar: AppBar(
-  backgroundColor: const Color(0xFF3C0061),
-  leading: IconButton(
-    icon: const Icon(Icons.arrow_back, color: Colors.white), 
-    onPressed: () {
-      Navigator.pop(context);
-    },
-  ),
-  title: const Text(
-    "Item Details",
-    style: TextStyle(color: Colors.white),
-  ),
-),
-
+        backgroundColor: const Color(0xFF3C0061),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: const Text(
+          "Item Details",
+          style: TextStyle(color: Colors.white),
+        ),
+      ),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: ListView(
@@ -117,76 +116,84 @@ class _ItemDetailsPageState extends State<ItemDetailsPage> {
             ),
             const SizedBox(height: 24),
 
-            
-            SizedBox(
-              height: 50,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: Colors.pink,
-                  textStyle:
-                      const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+            // Only show Contact Owner for non-owner
+            if (!isOwner)
+              SizedBox(
+                height: 50,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: Colors.pink,
+                    textStyle:
+                        const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
+                  onPressed: () {
+                    final email = widget.item['owner_email'];
+                    if (email != null && email.isNotEmpty) {
+                      final uri = Uri(
+                        scheme: 'mailto',
+                        path: email,
+                        query: 'subject=Regarding your lost/found item',
+                      );
+                      launchUrl(uri.toString());
+                    }
+                  },
+                  icon: const Icon(Icons.email),
+                  label: const Text("Contact Owner"),
                 ),
-                onPressed: () {
-                  final email = widget.item['owner_email'];
-                  if (email != null && email.isNotEmpty) {
-                    final uri = Uri(
-                      scheme: 'mailto',
-                      path: email,
-                      query: 'subject=Regarding your lost/found item',
-                    );
-                    launchUrl(uri.toString());
-                  }
-                },
-                icon: const Icon(Icons.email),
-                label: const Text("Contact Owner"),
               ),
-            ),
 
-            const SizedBox(height: 16),
-
-            
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                Expanded(
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.pink,
-                      foregroundColor: Colors.white,
-                      textStyle: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.bold),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+            // Only owner sees Update/Delete buttons
+            if (isOwner)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  Expanded(
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.pink,
+                        foregroundColor: Colors.white,
+                        textStyle: const TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.bold),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                CreatePostPage(item: widget.item),
+                          ),
+                        );
+                      },
+                      child: const Text("Update Post"),
                     ),
-                    onPressed: _updatePost,
-                    child: const Text("Update Post"),
                   ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.pink,
-                      foregroundColor: Colors.white,
-                      textStyle: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.bold),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.pink,
+                        foregroundColor: Colors.white,
+                        textStyle: const TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.bold),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      onPressed: _deletePost,
+                      child: const Text("Delete Post"),
                     ),
-                    onPressed: _deletePost,
-                    child: const Text("Delete Post"),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
           ],
         ),
       ),

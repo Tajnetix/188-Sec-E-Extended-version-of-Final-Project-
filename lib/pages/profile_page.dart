@@ -48,7 +48,7 @@ class _ProfilePageState extends State<ProfilePage> {
       // Navigate to WelcomePage (clear navigation stack)
       Navigator.pushNamedAndRemoveUntil(
         context,
-        '/welcome', // 👈 updated: go to welcome
+        '/welcome', 
         (route) => false,
       );
     } catch (e) {

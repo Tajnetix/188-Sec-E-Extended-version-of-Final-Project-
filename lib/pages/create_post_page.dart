@@ -11,7 +11,8 @@ import 'package:flutter_1/pages/profile_page.dart';
 import 'package:flutter_1/pages/settings_page.dart';
 
 class CreatePostPage extends StatefulWidget {
-  const CreatePostPage({super.key});
+  final Map<String, dynamic>? item; // For editing existing post
+  const CreatePostPage({super.key, this.item});
 
   @override
   State<CreatePostPage> createState() => _CreatePostPageState();
@@ -29,14 +30,35 @@ class _CreatePostPageState extends State<CreatePostPage> {
   Uint8List? _webImage; // web
   String? _webFileName; // web
 
+  bool isOwner = true; // default true for new post
+
+  @override
+  void initState() {
+    super.initState();
+
+    // If editing existing post
+    if (widget.item != null) {
+      _itemType = widget.item!['type'] ?? "Lost Item";
+      _itemName = widget.item!['name'] ?? "";
+      _description = widget.item!['description'] ?? "";
+      _location = widget.item!['location'] ?? "";
+
+      final currentUser = supabase.auth.currentUser;
+      isOwner = currentUser != null &&
+          widget.item!['user_id'] == currentUser.id;
+    }
+  }
+
   /// Pick image (supports mobile and web)
   Future<void> _pickImage() async {
+    if (!isOwner) return; // Non-owner cannot pick image
+
     if (kIsWeb) {
       final result = await FilePicker.platform.pickFiles(type: FileType.image);
       if (result != null && result.files.single.bytes != null) {
         setState(() {
           _webImage = result.files.single.bytes;
-          _webFileName = result.files.single.name.replaceAll(' ', '_');
+          _webFileName = result.files.single.name.replaceAll(' ', '');
         });
       }
     } else {
@@ -76,7 +98,6 @@ class _CreatePostPageState extends State<CreatePostPage> {
         return null; // No image selected
       }
 
-      
       final url = storage.getPublicUrl(filePath);
       debugPrint('Image uploaded: $url');
       return url;
@@ -87,6 +108,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
   }
 
   Future<void> _submitPost() async {
+    if (!isOwner) return; // Non-owner cannot submit
     if (!_formKey.currentState!.validate()) return;
     _formKey.currentState!.save();
 
@@ -103,19 +125,33 @@ class _CreatePostPageState extends State<CreatePostPage> {
     }
 
     try {
-      await supabase.from('items').insert({
-        'user_id': currentUser.id,
-        'type': _itemType,
-        'name': _itemName,
-        'description': _description,
-        'location': _location,
-        'image_url': imageUrl,
-        'created_at': DateTime.now().toIso8601String(),
-      });
-
-      if (mounted) {
+      if (widget.item == null) {
+        // Create new post
+        await supabase.from('items').insert({
+          'user_id': currentUser.id,
+          'type': _itemType,
+          'name': _itemName,
+          'description': _description,
+          'location': _location,
+          'image_url': imageUrl,
+          'created_at': DateTime.now().toIso8601String(),
+        });
         ScaffoldMessenger.of(context)
             .showSnackBar(const SnackBar(content: Text("Post created successfully!")));
+      } else {
+        // Update existing post
+        await supabase.from('items').update({
+          'type': _itemType,
+          'name': _itemName,
+          'description': _description,
+          'location': _location,
+          'image_url': imageUrl ?? widget.item!['image_url'],
+        }).eq('id', widget.item!['id']);
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text("Post updated successfully!")));
+      }
+
+      if (mounted) {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(builder: (_) => const HomePage()),
@@ -166,16 +202,18 @@ class _CreatePostPageState extends State<CreatePostPage> {
             );
           },
         ),
-        title: const Text(
-          "Create Post",
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        title: Text(
+          widget.item == null ? "Create Post" : "Edit Post",
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
         actions: [
           TextButton(
-            onPressed: _submitPost,
-            child: const Text(
-              "Post",
-              style: TextStyle(color: Colors.pink, fontWeight: FontWeight.bold),
+            onPressed: isOwner ? _submitPost : null,
+            child: Text(
+              widget.item == null ? "Post" : "Update",
+              style: TextStyle(
+                  color: isOwner ? Colors.pink : Colors.grey,
+                  fontWeight: FontWeight.bold),
             ),
           )
         ],
@@ -193,28 +231,34 @@ class _CreatePostPageState extends State<CreatePostPage> {
                   DropdownMenuItem(value: "Lost Item", child: Text("Lost Item")),
                   DropdownMenuItem(value: "Found Item", child: Text("Found Item")),
                 ],
-                onChanged: (value) => setState(() => _itemType = value!),
+                onChanged: isOwner ? (value) => setState(() => _itemType = value!) : null,
               ),
               const SizedBox(height: 16),
               TextFormField(
+                enabled: isOwner,
                 decoration: _inputDecoration("Item Name").copyWith(
                   hintText: "e.g. iPhone, keys, wallet",
                 ),
+                initialValue: _itemName,
                 validator: (value) => value!.isEmpty ? "Enter item name" : null,
                 onSaved: (value) => _itemName = value!,
               ),
               const SizedBox(height: 16),
               TextFormField(
+                enabled: isOwner,
                 decoration: _inputDecoration("Description")
                     .copyWith(hintText: "Describe the item..."),
+                initialValue: _description,
                 maxLines: 3,
                 validator: (value) => value!.isEmpty ? "Enter description" : null,
                 onSaved: (value) => _description = value!,
               ),
               const SizedBox(height: 16),
               TextFormField(
+                enabled: isOwner,
                 decoration: _inputDecoration("Location")
                     .copyWith(hintText: "Where was it lost/found?"),
+                initialValue: _location,
                 validator: (value) => value!.isEmpty ? "Enter location" : null,
                 onSaved: (value) => _location = value!,
               ),
@@ -235,7 +279,9 @@ class _CreatePostPageState extends State<CreatePostPage> {
                         ? Image.file(_pickedImage!, fit: BoxFit.cover)
                         : _webImage != null
                             ? Image.memory(_webImage!, fit: BoxFit.cover)
-                            : const Center(child: Text("Upload image")),
+                            : widget.item != null && widget.item!['image_url'] != null
+                                ? Image.network(widget.item!['image_url'], fit: BoxFit.cover)
+                                : const Center(child: Text("Upload image")),
                   ),
                 ),
               ),

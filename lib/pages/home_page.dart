@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_1/pages/create_post_page.dart';
-import 'package:flutter_1/pages/profile_page.dart';
-import 'package:flutter_1/pages/settings_page.dart';
 import 'package:flutter_1/pages/item_details_page.dart';
 import 'package:flutter_1/pages/notification_page.dart';
+import 'package:flutter_1/pages/profile_page.dart';
+import 'package:flutter_1/pages/settings_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -30,7 +30,6 @@ class _HomePageState extends State<HomePage> {
       List<Map<String, dynamic>> result = [];
 
       for (var item in items) {
-        // Fetch email for each item
         final profile = await supabase
             .from('profiles')
             .select('email')
@@ -43,12 +42,10 @@ class _HomePageState extends State<HomePage> {
         });
       }
 
-      // Apply filter
       if (filterType != "All") {
         result = result.where((i) => i['type'] == filterType).toList();
       }
 
-      // Apply search
       if (searchQuery.isNotEmpty) {
         result = result
             .where((i) =>
@@ -66,9 +63,6 @@ class _HomePageState extends State<HomePage> {
 
   void _onNavTap(int index) {
     switch (index) {
-      case 0:
-        setState(() {}); // refresh
-        break;
       case 1:
         Navigator.pushReplacement(
             context, MaterialPageRoute(builder: (_) => const CreatePostPage()));
@@ -81,6 +75,8 @@ class _HomePageState extends State<HomePage> {
         Navigator.pushReplacement(
             context, MaterialPageRoute(builder: (_) => const SettingsPage()));
         break;
+      default:
+        setState(() {});
     }
   }
 
@@ -108,21 +104,19 @@ class _HomePageState extends State<HomePage> {
         ),
         actions: [
           IconButton(
-  icon: const Icon(Icons.notifications, color: Colors.white),
-  onPressed: () {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const NotificationPage()),
-    );
-  },
-),
-
+            icon: const Icon(Icons.notifications, color: Colors.white),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const NotificationPage()),
+              );
+            },
+          ),
           const SizedBox(width: 8),
         ],
       ),
       body: Column(
         children: [
-          // Filter buttons
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Row(
@@ -134,8 +128,6 @@ class _HomePageState extends State<HomePage> {
               ],
             ),
           ),
-
-          // Search bar
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: TextField(
@@ -157,8 +149,6 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
           const SizedBox(height: 10),
-
-          // Item list
           Expanded(
             child: FutureBuilder<List<Map<String, dynamic>>>(
               future: fetchItems(),
