@@ -1,30 +1,42 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'home_page.dart';
 import 'create_post_page.dart';
 import 'profile_page.dart';
-import 'help_page.dart'; 
+import 'help_page.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
 
   
-  void _logout(BuildContext context) {
-    
-    Navigator.of(context, rootNavigator: true).pop();
+  Future<void> _logout(BuildContext context) async {
+    try {
+      
+      await Supabase.instance.client.auth.signOut();
 
-    
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text("Logged out successfully"),
-        duration: Duration(seconds: 2),
-      ),
-    );
+      if (!context.mounted) return;
 
-    
-    Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
+     
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Logged out successfully"),
+          duration: Duration(seconds: 2),
+        ),
+      );
+
+      
+      Navigator.of(context).pushNamedAndRemoveUntil(
+        '/welcome',
+        (route) => false,
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("Logout failed: $e")),
+      );
+    }
   }
 
-  
   void _showLogoutPopup(BuildContext context) {
     showDialog(
       context: context,
@@ -51,7 +63,10 @@ class SettingsPage extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
                   ElevatedButton(
-                    onPressed: () => _logout(context),
+                    onPressed: () {
+                      Navigator.of(context).pop(); // Close dialog
+                      _logout(context); // Perform logout
+                    },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFFE91E63),
                       shape: RoundedRectangleBorder(
@@ -82,7 +97,7 @@ class SettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    int _selectedIndex = 3; 
+    int _selectedIndex = 3;
 
     void _onItemTapped(int index) {
       switch (index) {
@@ -99,7 +114,7 @@ class SettingsPage extends StatelessWidget {
               context, MaterialPageRoute(builder: (_) => const ProfilePage()));
           break;
         case 3:
-          break; 
+          break;
       }
     }
 
@@ -130,14 +145,12 @@ class SettingsPage extends StatelessWidget {
                 title: 'Help',
                 onTap: () {
                   Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                          builder: (_) => const HelpPage()));
+                      context, MaterialPageRoute(builder: (_) => const HelpPage()));
                 },
               ),
               const Divider(color: Color(0xFF8B2FC9)),
               _buildSettingsTile(
-                icon: Icons.logout,
+                icon: Icons.exit_to_app,
                 title: 'Logout',
                 onTap: () => _showLogoutPopup(context),
               ),
@@ -179,7 +192,9 @@ class SettingsPage extends StatelessWidget {
             Expanded(
               child: Text(title,
                   style: const TextStyle(
-                      color: Colors.white, fontSize: 16, fontWeight: FontWeight.w500)),
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500)),
             ),
             const Icon(Icons.arrow_forward_ios, color: Colors.white),
           ],
