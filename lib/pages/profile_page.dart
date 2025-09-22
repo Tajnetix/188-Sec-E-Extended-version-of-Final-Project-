@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart'; 
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'home_page.dart';
 import 'settings_page.dart';
@@ -40,13 +40,17 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Future<void> _signOut() async {
     try {
-      // Sign out from Supabase
+      // Supabase sign out
       await Supabase.instance.client.auth.signOut();
 
       if (!mounted) return;
 
-      // Navigate to register or welcome page, clearing the navigation stack
-      Navigator.pushNamedAndRemoveUntil(context, '/register', (route) => false);
+      // Navigate to WelcomePage (clear navigation stack)
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        '/welcome', // 👈 updated: go to welcome
+        (route) => false,
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
